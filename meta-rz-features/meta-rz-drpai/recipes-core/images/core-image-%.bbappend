@@ -1,5 +1,4 @@
 IMAGE_INSTALL:append = " \
-    lib-ruhmi \
     kernel-module-mmngr \
     kernel-module-mmngrbuf \
     mmngr-user-module \
