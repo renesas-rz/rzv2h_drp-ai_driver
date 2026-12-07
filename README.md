@@ -27,7 +27,7 @@ None.
 
 ## Installation  
 This version of the DRP-AI driver is included in the RZ/V2H AI SDK v8.00.  
-Please refer [https://renesas-rz.github.io/rzv_ai_sdk/8.10/howto_build_aisdk_v2h.html](https://renesas-rz.github.io/rzv_ai_sdk/8.10/howto_build_aisdk_v2h.html) for installation instructions.  
+Please refer [https://renesas-rz.github.io/rzv_ai_sdk/latest/howto_build_aisdk_v2h.html](https://renesas-rz.github.io/rzv_ai_sdk/latest/howto_build_aisdk_v2h.html) for installation instructions.  
 The DRP-AI driver is stored in ${YOCTO_WORK}/meta-rz-features/meta-rz-drpai.
 <br>
 
