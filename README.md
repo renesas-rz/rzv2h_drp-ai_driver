@@ -5,16 +5,16 @@
 <br>
 
 ## Supported Device
-RZ/V2H  
+[RZ/V2H](https://renesas.com/rzv2h)  
 <br>
 
 ## Overview
-This is the DRP-AI device driver in RZ/V Linux.  
+This is the DRP-AI Driver in RZ/V Linux.  
 DRP-AI performs AI inferences with high power efficiency.  
-The DRP-AI device driver provides an interface to easily handle the AI inference execution function of DRP-AI.  
+The DRP-AI Driver provides an interface to easily handle the AI inference execution function of DRP-AI.  
 <br>
 
-## Related Documents
+## References
 [Renesas RZ/V AI Web](https://renesas-rz.github.io/rzv_ai_sdk/latest/)  
 [RUHMI AI compiler for RZ/V](https://renesas-rz.github.io/rzv_drp-ai_tvm/)  
 [DRP-AI Translator i8 User's Manual (R20UT5336)](https://www.renesas.com/software-tool/drp-ai-translator-i8)  
@@ -26,9 +26,9 @@ None.
 <br>
 
 ## Installation  
-This version of the DRP-AI driver is included in the RZ/V2H AI SDK v8.00.  
+This version of the DRP-AI Driver is included in the RZ/V2H AI SDK v8.00.  
 Please refer [https://renesas-rz.github.io/rzv_ai_sdk/latest/howto_build_aisdk_v2h.html](https://renesas-rz.github.io/rzv_ai_sdk/latest/howto_build_aisdk_v2h.html) for installation instructions.  
-The DRP-AI driver is stored in ${YOCTO_WORK}/meta-rz-features/meta-rz-drpai.
+The DRP-AI Driver is stored in ${YOCTO_WORK}/meta-rz-features/meta-rz-drpai.
 <br>
 
 ## Contents
@@ -64,10 +64,9 @@ The DRP-AI driver is stored in ${YOCTO_WORK}/meta-rz-features/meta-rz-drpai.
         - [4.5.3 Suspend/Resume](#453-suspendresume)
 - [5. Kernel Settings](#5-kernel-settings)
     - [5.1 Target Files](#51-target-files)
-    - [5.2 Kernel configuration](#52-kernel-configuration)
-    - [5.3 Device Tree](#53-device-tree)
-        - [5.3.1 DRP-AI part of r9a09g057.dtsi](#531-drp-ai-part-of-r9a09g057dtsi)
-        - [5.3.2 DRP-AI part of rzv2h-evk-common.dts](#532-drp-ai-part-of-rzv2h-evk-commondts)
+    - [5.2 Device Tree](#52-device-tree)
+        - [5.2.1 DRP-AI part of r9a09g057.dtsi](#521-drp-ai-part-of-r9a09g057dtsi)
+        - [5.2.2 DRP-AI part of rzv2h-evk-common.dts](#522-drp-ai-part-of-rzv2h-evk-commondts)
 <br>
 
 ## 1. Functions
@@ -78,7 +77,7 @@ The following functions are supported:
 * Execute AI inference based on the DRP-AI Object files *1 deployed in memory *2.
 * Wait for AI inference using "select" function or polling.
 * Stop forcibly during AI inference.
-* The RZ/V2H DRP-AI driver supports Suspend/Resume operations (Suspend-to-Idle). *3.
+* The RZ/V2H DRP-AI Driver supports Suspend/Resume operations (Suspend-to-Idle). *3.
     * *1 DRP-AI Object files: Refer to "[2 Terminology](#2-terminology)".
     * *2 Reservation area dedicated to DRP-AI.
     * *3 If the process is suspended between the start of inference with ioctl(DRPAI_START) and the end of select(), the inference results at that point are not guaranteed. Refer to "[4.5.3 Suspend/Resume](#453-suspendresume)".
@@ -101,7 +100,8 @@ The following functions are supported:
 ### 3.1 Module Configuration
 Figure 3-1 shows the configuration of this module.
 
-<img src=./img/Figure_3-1.png width=800>
+<img src=./img/Figure_3-1.png width=800><br>
+Figure 3-1 DRP-AI Driver Module configuration
 
 <br>
 <br>
@@ -109,13 +109,24 @@ Figure 3-1 shows the configuration of this module.
 ### 3.2 State Transition Diagram
 The following Figure 3-2 and Table 3-1 show the state transition of this module.
 
-<img src=./img/Figure_3-2.png width=800>
+<img src=./img/Figure_3-2.png width=800><br>
+Figure 3-2 State transition of DRP-AI Driver
 
 <br>
 
-Table 3-1 State transition table of DRP-AI driver
+Table 3-1 State transition table of DRP-AI Driver
 
-<img src=./img/Table_3-1.png width=800>
+| Before transition | open<sup>*1</sup> | close<sup>*2</sup> | ioctl(DRPAI_START) | ioctl(DRPAI_RESET) | AI inference completed |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| INIT | IDLE | - | - | - | - |
+| IDLE | - | INIT | RUN | IDLE | - |
+| RUN | - | INIT | Error : EBUSY | IDLE | IDLE |
+
+\- : The state does not transition.<br>
+\*1 : When multiple opens, only the first open will transition to the next state.<br>
+\*2 : When multiple closes, only the last close will transition to the next state.<br>
+Other DRP-AI Driver API functions do not affect state transitions.<br>
+However, this is the case when DRP-AI Object files is not rewritten while DRP-AI is operating.
 <br>
 <br>
 
@@ -125,35 +136,29 @@ Table 3-1 State transition table of DRP-AI driver
 ### 4.1 Device Node
 Table 4-1 shows the device node of this module.
 
-<img src=./img/Table_4-1.png width=800>
+Table 4-1 DRP-AI device node
+
+| Channel | Device node |
+|:---:|:---:|
+| DRP-AI | /dev/drpai0 |
+
 <br>
 <br>
 
 ### 4.2 External Function
-This section explains in the following format about the functions this module supplies.<br>
-#### [Overview]  
-Presents an overview of a function.  
+This section explains the functions this module supplies in the following format.
 
-#### [Function Name]  
-Explains the name of the function.  
+| Item | Description |
+|:---|:---|
+| [Overview] | Presents an overview of a function. |
+| [Function Name] | Explains the name of the function. |
+| [Calling format] | Explains the format for calling the function. |
+| [Arguments] | Explains the argument(s) of the function. |
+| [Returns] | Explains the return value(s) of the function. |
+| [Error number] | Explains the error number(s) of the function. |
+| [Feature] | Explains the features of the function. |
+| [Remark] | Explains points to be noted when using the function. |
 
-#### [Calling format]   
-Explains the format for calling the function.  
-
-#### [Arguments]           
-Explains the argument(s) of the function.  
-
-#### [Returns]  
-Explains the return value(s) of the function.
-
-#### [Error number]   
-Explains the error number(s) of the function.  
-
-#### [Feature]            
-Explains the features of the function.  
-
-#### [Remark]     
-Explains points to be noted when using the function.  
 <br>
 
 Table 4-2 System Calls
@@ -162,7 +167,7 @@ Table 4-2 System Calls
 |:---|:---|:---|
 |[4.2.1](#421-open)|open|Initialize the DRP-AI device and driver.|
 |[4.2.2](#422-close)|close|End control of DRP-AI.|
-|[4.2.3](#423-write)|write|Write data to DRP-AI memory area. Or import drp_param_info.txt into the DRP-AI driver.|
+|[4.2.3](#423-write)|write|Write data to DRP-AI memory area. Or import drp_param_info.txt into the DRP-AI Driver.|
 |[4.2.4](#424-read)|read|Read data from DRP-AI memory area.|
 |[4.2.5](#425-ioctldrpai_set_adrconv)|ioctl(DRPAI_SET_ADRCONV)|Extend the access range of DRP-AI from 32 bits to 40 bits.<br>DRP-AI Object Files can be placed at any address in DDR memory.|
 |[4.2.6](#426-ioctldrpai_assign)|ioctl(DRPAI_ASSIGN)|Set the address and size for reading and writing data in DRP-AI memory area.|
@@ -179,193 +184,231 @@ Table 4-2 System Calls
 
 The flow of the above system calls is described in [4.5](#45-operation).
 
-### 4.2.1 open
-#### [Overview]  
+#### 4.2.1 open
+**[Overview]**
+
 Initialize the DRP-AI device and driver.
 
-#### [Function Name]  
+**[Function Name]**
+
 open
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int open(const char *device_name, O_RDWR);
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---|  
 |device_name    |Device name (/dev/drpai0) to open|  
 |O_RDWR         |Fixed control|  
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---|  
 |File descriptor (a nonnegative integer) |Success|  
 |-1                                      |Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---|  
 |EIO(5)        |DRP-AI H/W error. <br>Failed to reset DRP-AI. <br>Try to restart a system.|  
-|ENOMEM(12)    |Failed to allocate internal memories for DRP-AI driver. <br>Check your memory usage on Linux.|  
+|ENOMEM(12)    |Failed to allocate internal memories for DRP-AI Driver. <br>Check your memory usage on Linux.|  
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly. |  
 
-#### [Feature]  
+**[Feature]**
+
 Initializes the DRP-AI hardware and the inside of the driver.  
-Executing this function will allow you to use the functions of the DRP-AI driver.  
+Executing this function will allow you to use the functions of the DRP-AI Driver.  
 Use the returned file descriptor to use other API functions.  
 
-#### [Remark]  
+**[Remark]**
+
 Receive the return value of open as an "int" type.  
 Please open for each AI model.  
 When open it multiple times, it will be initialized only the first time.  
 <br>
 
-### 4.2.2 close
-#### [Overview]  
+#### 4.2.2 close
+**[Overview]**
+
 End control of DRP-AI  
 
-#### [Function Name]  
+**[Function Name]**
+
 close  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int close(int fd);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor |  
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]  
-\*1 No error number is returned from DRP-AI driver close operation.   
+**[Error number]**
+
+\*1 No error number is returned from DRP-AI Driver close operation.   
 \*2 The error number happened in this function is returned from Linux kernel close system call.  
 
-#### [Feature]  
+**[Feature]**
+
 End control of the DRP-AI device and driver.  
 
-#### [Remark]  
+**[Remark]**
+
 Execute this function the number of times you call the open function.  
 When this function is executed during AI inference, AI inference is forced to stop. Note that when calling open function multiple times, the only last calling close function terminates AI inference.  
 Please make sure that all DRP-AI related API and select() / pselect() operation must be finished, before this close function is called.  
 <br>
 
-### 4.2.3 write
-#### [Overview]  
-Write data to DRP-AI memory area. Or import drp_param_info.txt into the DRP-AI driver.  
+#### 4.2.3 write
+**[Overview]**
 
-#### [Function Name]  
+Write data to DRP-AI memory area. Or import drp_param_info.txt into the DRP-AI Driver.  
+
+**[Function Name]**
+
 write  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 ssize_t write(int fd, const void *buf, size_t count);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---|  
 |fd     |File descriptor|  
 |buf    |Write data stock area|  
 |count  |Write size|  
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |Positive value or 0|Success (Written size) |  
 |-1|Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EFAULT(14)  |buf is NULL or virtual address translation of the write destination fails.  |  
 |EINVAL(22)  |The argument is invalid. count is 0.|  
-|ENOMEM(12)  |Failed to get the buffer area inside the DRP-AI driver.|  
+|ENOMEM(12)  |Failed to get the buffer area inside the DRP-AI Driver.|  
 |EACCES(13)  |Attempted to write more than the size set by ioctl(DRPAI_ASSIGN) function.<br>An attempt was made to write while reading the size set by ioctl(DRPAI_ASSIGN) function.<br>ioctl(DRPAI_ASSIGN) function is not running. |  
 |ERESTART(85)|Failed to get a read/write permission.<br>Try this system call again.<br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread). |  
  
-#### [Feature]  
-This function writes the data (DRP-AI Object files etc.) to the address specified by ioctl(DRPAI_ASSIGN) function.   
-Import drp_param_info.txt into the DRP-AI driver by ioctl(DRPAI_ASSIGN_PARAM) function.  
+**[Feature]**
 
-#### [Remark]  
+This function writes the data (DRP-AI Object files etc.) to the address specified by ioctl(DRPAI_ASSIGN) function.   
+Import drp_param_info.txt into the DRP-AI Driver by ioctl(DRPAI_ASSIGN_PARAM) function.  
+
+**[Remark]**
+
 Execute ioctl(DRPAI_ASSIGN) before executing this function.  
 This function returns the actual size it wrote. If the sum of the count exceeds the size set previously in the ioctl(DRPAI_ASSIGN) function, the write function will not write the exceeding part.  
 If you rewrite DRP-AI Object files during AI inference, it may not work properly.  
 <br>
 
-### 4.2.4 read
-#### [Overview]  
+#### 4.2.4 read
+**[Overview]**
+
 Read data from DRP-AI memory area.  
 
-#### [Function Name]  
+**[Function Name]**
+
 read  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 ssize_t read(int fd, const void *buf, size_t count);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor|
 |buf|Read data stock area|
 |count|Read size|  
 
-#### [Returns] 
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |Positive value or 0|Success (Read size) |
 |-1|Error| 
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EFAULT(14)  |buf is NULL or virtual address translation of the read destination fails.  |
 |EINVAL(22)  |The argument is invalid. count is 0. |
-|ENOMEM(12)  |Failed to secure the buffer area inside the DRP-AI driver.<br>Attempted to read more than the size set by ioctl(DRPAI_ASSIGN) function. |
+|ENOMEM(12)  |Failed to secure the buffer area inside the DRP-AI Driver.<br>Attempted to read more than the size set by ioctl(DRPAI_ASSIGN) function. |
 |EACCES(13)  |An attempt was made to read while writing the size set by ioctl(DRPAI_ASSIGN) function.<br>ioctl(DRPAI_ASSIGN) function is not running. |
 |ERESTART(85)|Failed to get a read/write permission. Try this system call again. There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread).|
 
-#### [Feature]  
+**[Feature]**
+
 This function reads the data (DRP-AI output result etc.) from the address specified by ioctl (DRPAI_ASSIGN) function.
 
-#### [Remark]  
+**[Remark]**
+
 Execute ioctl(DRPAI_ASSIGN) before executing this function.  
 This function returns the actual size it read. If the sum of the count exceeds the size set previously in the ioctl(DRPAI_ASSIGN) function, the read function will not read the exceeding part.  
 This function is used differently from the read function used for general file operations. This is a dedicated function to read the output of DRP-AI in combination with the ioctl(DRPAI_ASSIGN) function.  
 <br>
 
-### 4.2.5 ioctl(DRPAI_SET_ADRCONV)
-#### [Overview]  
+#### 4.2.5 ioctl(DRPAI_SET_ADRCONV)
+**[Overview]**
+
 Extend the access range of DRP-AI from 32 bits to 40 bits.  
 DRP-AI Object Files can be placed at any address in DDR memory.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_SET_ADRCONV)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_SET_ADRCONV, drpai_adrconv_t* adrconv);  
 
-#### [Arguments]   
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor|
 |DRPAI_SET_ADRCONV |Fixed control |
 |adrconv|Address conversion settings of DRP-AI Object files.<br>Refer to "[4.3.2 drpai_adrconv_t](#432-drpai_adrconv_t)".  |
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.<br>adrconv is NULL.<br>adrconv.conv_address is 0x100_0000_0000 or more.<br>The lower 24 bits of adrconv.conv_address and adrconv.org_address are different.<br>adrconv.size is 0.|
@@ -374,7 +417,8 @@ int ioctl(int fd, DRPAI_SET_ADRCONV, drpai_adrconv_t* adrconv);
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed. To solve this error, check your process/thread that use DRP-AI works properly. Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|
 |EBUSY(16)     |AI inference is still ongoing.  |  
 
-#### [Feature]  
+**[Feature]**
+
 This function has two functions.  
 - Extend the access range of DRP-AI from 32 bits to 40 bits.  
 - DRP-AI Object Files can be placed at any address in DDR memory. 
@@ -409,38 +453,45 @@ Multiple address conversion settings can be enabled at the same time.
 When mode=DRPAI_ADRCONV_MODE_ADD(1), this function can be called to add a new setting to the setting of the last call to this function.  
 <img src=./img/Figure_4-2-5(5).png width=800>  
 
-#### [Remark]  
+**[Remark]**
+
 The range specified by org_address and size, 0xFC00_0000 to 0xFFFF_FFFF, cannot be used because it is used by the DRP-AI Driver. Therefore, care should be taken not to use this area during DRP-AI translator i8 translation.  
 When adding setting using DRPAI_ADRCONV_MODE_ADD, set org_address and conv_address so that they do not overlap with previous settings.
 <br>
 
-### 4.2.6 ioctl(DRPAI_ASSIGN)
-#### [Overview]  
+#### 4.2.6 ioctl(DRPAI_ASSIGN)
+**[Overview]**
+
 Set the address and size for reading and writing data in DRP-AI memory area.  
 In the case of using this function for writing the DRP-AI Object files, the address will be fixed address output by the DRP-AI Translator i8 when the DRP-AI Object files was generated.  
 Use this function to read AI inference result.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_ASSIGN)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_ASSIGN, drpai_data_t* file);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor |
 |DRPAI_ASSIGN|DRPAI_ASSIGN : Fixed control  |
 |file|Address and size of the DRP-AI Object files. <br>Refer to [4.3.1](#431-drpai_data_t) about drpai_data_t structure.|
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)|Invalid argument.<br>file is NULL. <br>file.address is outside the DRP-AI memory area.<br>file.address is not 64-byte aligned.<br>file.size is 0.<br>Failed to assign memory area because desired area already assigned by other thread/process.<br>Set a different memory area from other process/thread.  |
@@ -448,40 +499,48 @@ int ioctl(int fd, DRPAI_ASSIGN, drpai_data_t* file);
 |EFAULT(14)|Internal error.|
 |ERESTART(85)|Failed to get a read/write permission.<br>Try this system call again. <br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread). |
 
-#### [Feature]  
+**[Feature]**
+
 Set the address and size for reading and writing data (DRP-AI Object files, DRP-AI output result, etc.) in DRP-AI memory area.  
 After executing this function, write DRP-AI Object files using the write function, Also, after the AI inference is complete, use the read function to read the DRP-AI output result.  
 Only one data can be set with this function. Repeat this function and read/write for the number of data you want to read/write.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.7 ioctl(DRPAI_START)
-#### [Overview]  
+#### 4.2.7 ioctl(DRPAI_START)
+**[Overview]**
+
 Start AI inference  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_START)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_START, drpai_data_t* &proc[0]);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor  |
 |DRPAI_START|Fixed control|
 |proc[DRPAI_INDEX_NUM(10)]|Physical address and size of input/output data, DRP-AI Object files<br>Refer to [Table 4-3](#table-4-3-array-element-of-argument-proc-of-ioctldrpai_start-function) for details on the elements of the array.|  
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.<br>proc is NULL.<br>The alignment below is not 64 bytes, or is not set within DRP-AI memory area.<br>proc[DRPAI_INDEX_DRP_DESC].address<br>proc[DRPAI_INDEX_DRP_CFG].address<br>proc[DRPAI_INDEX_DRP_PARAM].address<br>proc[DRPAI_INDEX_AIMAC_DESC].address<br>proc[DRPAI_INDEX_WEIGHT].address<br>proc[DRPAI_INDEX_OUTPUT].address<br>proc[DRPAI_INDEX_AIMAC_CMD].address<br>proc[DRPAI_INDEX_AIMAC_PARAM_DESC].address<br>proc[DRPAI_INDEX_AIMAC_PARAM_CMD].address |
@@ -490,7 +549,8 @@ int ioctl(int fd, DRPAI_START, drpai_data_t* &proc[0]);
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly.<br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.  | 
 |ENOMEM(12)    |When executing address conversion using the ioctl(DRPAI_SET_ADRCONV), the conversion source address of the physical address specified by the arguments is not set by the ioctl(DRPAI_SET_ADRCONV).|
 
-#### [Feature]  
+**[Feature]**
+
 Start AI inference.  
 proc[] except proc[DRPAI_INDEX_INPUT] must be placed in the DRP-AI memory area.  
 proc[DRPAI_INDEX_INPUT] can be specified anywhere it is a continuous physical area.  
@@ -498,72 +558,87 @@ However, when executing address conversion using the ioctl(DRPAI_SET_ADRCONV), p
 When the ioctl(DRPAI_PREPOST_INADDR) function is used to set the address of the input image data, proc[DRPAI_INDEX_INPUT] will be disabled. The invalidation period is until this driver is terminated using the close function.  
 Refer to [4.3.1](#431-drpai_data_t) about drpai_data_t structure.  
 
-#### [Remark]  
+**[Remark]**
+
 When executing address conversion using the ioctl(DRPAI_SET_ADRCONV), specify the post-conversion physical address for the address set in the arguments.
 <br>
 
-### 4.2.8 ioctl(DRPAI_RESET)
-#### [Overview]  
+#### 4.2.8 ioctl(DRPAI_RESET)
+**[Overview]**
+
 Reset AI inference.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_RESET)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_RESET, NULL);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor|
 |DRPAI_RESET|Fixed control|
 |NULL|Fixed control|
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EIO(5)        |DRP-AI H/W error.<br>Failed to reset DRP-AI.|
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly.<br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|
 
-#### [Feature]  
+**[Feature]**
+
 AI inference is forced stopped and reset.  
 DRP-AI Object files deploy in memory is not reset.  
 When this function is executed, DRPAI_ERRINFO_RESET is stored in drpai_status.err acquired by the ioctl(DRPAI_GET_STATUS) function.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.9 ioctl(DRPAI_GET_STATUS)
-#### [Overview]  
+#### 4.2.9 ioctl(DRPAI_GET_STATUS)
+**[Overview]**
+
 Get internal state of DRP-AI.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_GET_STATUS)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_GET_STATUS, drpai_status_t* drpai_status);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor  |
 |DRPAI_GET_STATUS|Fixed control |
 |drpai_status|Internal state of DRP-AI.<br>Refer to [4.3.3](#433-drpai_status_t) about drpai_status_t structure.|
 
-#### [Returns]  
+**[Returns]**
+
 0 : AI inference is complete or before start.  
 -1 : AI inference is still ongoing or Error.  
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.<br>drpai_status is NULL.|
@@ -573,30 +648,36 @@ int ioctl(int fd, DRPAI_GET_STATUS, drpai_status_t* drpai_status);
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly.<br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|  
 |EAGAIN(11)    |If the system is suspended (Suspend-to-Idle) after starting inference with ioctl(DRPAI_START) and before select() finishes |
 
-#### [Feature]  
+**[Feature]**
+
 Gets the internal status of DRP-AI when this function is executed.  
 Even if the returned value is -1, the internal state of DRP-AI can be acquired.  
 When the returned value is 0, AI inference is completed.  
 When the returned value is -1 and the Error number is EBUSY, AI inference is still ongoing.  
 By using conditional branching based on the return value of this function and Error number, polling can be implemented for waiting the AI inference completion.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.10 select/pselect
-#### [Overview]  
+#### 4.2.10 select/pselect
+**[Overview]**
+
 Waiting for AI inference to complete or DRP-AI H/W error to occur.  
 
-#### [Function Name]  
+**[Function Name]**
+
 select / pselect  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int select(int nfds, fd_set *readfds, NULL, NULL, struct timeval *timeout);  
 int pselect(int nfds, fd_set *readfds, NULL, NULL, const struct timespec *timeout, const sigset_t *sigmask);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |nfds|Please set fd + 1.|
@@ -606,14 +687,16 @@ int pselect(int nfds, fd_set *readfds, NULL, NULL, const struct timespec *timeou
 |timeout|Set the timeout time*1.|
 |sigmask|Signal mask  |
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |Positive value*2.|Success|
 |0|Time out|
 |-1|Error|
 
-#### [Feature]  
+**[Feature]**
+
 This function will return by the following factors.  
 * When DRP-AI processing is completed*3  
 * When DRP-AI processing is not completed within the time set in the argument timeout.  
@@ -622,37 +705,44 @@ This function will return by the following factors.
 
 Please use pselect, if the Signal mask is needed in the application.  
 
-#### [Remark]  
+**[Remark]**
+
 \*1 : The structure is different between the select and pselect functions.  
 \*2 :Return value is the number of file descriptors contained in the three returned descriptor sets (that is, the total number of bits that are set in readfds, writefds, exceptfds).  
 \*3 : Use ioctl(DRPAI_GET_STATUS) to check if it completed normally or abnormally.  
 <br>
 
-### 4.2.11 ioctl(DRPAI_ASSIGN_PARAM)
-#### [Overview]  
+#### 4.2.11 ioctl(DRPAI_ASSIGN_PARAM)
+**[Overview]**
+
 Change the write function mode to import drp_param_info.txt into /dev/drpai0.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_ASSIGN_PARAM)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_ASSIGN_PARAM, drpai_assign_param_t * assign_param);  
 
-#### [Arguments]
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor |
 |DRPAI_ASSIGN_PARAM|Fixed control|
 |assign_param|Parameter information for pre-processing and post-processing.<br>Refer to [4.3.4](#434-drpai_assign_param_t) about drpai_assign_param_t structure.|
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|   
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)  |Invalid argument.<br>The situations below cause this error.<br>assign_param is NULL.<br>Member variables of assign_param are set as 0.|
@@ -660,39 +750,47 @@ int ioctl(int fd, DRPAI_ASSIGN_PARAM, drpai_assign_param_t * assign_param);
 |EFAULT(14)  |Internal error. |
 |ERESTART(85)|Failed to get a read/write permission.<br>Try this system call again. <br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread).|
 
-#### [Feature]  
+**[Feature]**
+
 Execute this function to change the mode of the write function.  
 After executing this function, use the write function to write drp_param_info.txt to /dev/drpai0.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.12 ioctl(DRPAI_PREPOST_CROP)
-#### [Overview]  
+#### 4.2.12 ioctl(DRPAI_PREPOST_CROP)
+**[Overview]**
+
 Set a parameter of crop preprocessing operation. 
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_PREPOST_CROP)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_PREPOST_CROP, drpai_crop_t * crop_param);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---|
 |fd|File descriptor|
 |DRPAI_PREPOST_CROP|Fixed control |
 |crop_param|Crop information such as crop position (x, y). <br>Refer to [4.3.5](#435-drpai_crop_t) about drpai_crop_t structure.|
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|   
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)  |Invalid argument.<br>This error is occurred by following.<br>crop_param is NULL.<br>crop_param is invalid.|
@@ -701,44 +799,52 @@ int ioctl(int fd, DRPAI_PREPOST_CROP, drpai_crop_t * crop_param);
 |EBUSY(16)   |AI inference is still ongoing. |
 |ERESTART(85)|Failed to get a read/write permission.<br>Try this system call again. <br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread).|
 
-#### [Feature]  
+**[Feature]**
+
 Change at runtime the clipping coordinates and size set in "op: crop" in "prepost_*.yaml" when executing DRP-AI Translator i8. It also changes the input size of preprocessing option after "op: crop" to the cropping size.  
 When the cropping coordinates and size are the same as before, there is no need to execute this function.  
-Before executing this function, write drp_param_info.txt into DRP-AI driver using ioctl(DRPAI_ASSIGN_PARAM) function and write function.  
+Before executing this function, write drp_param_info.txt into DRP-AI Driver using ioctl(DRPAI_ASSIGN_PARAM) function and write function.  
 The following lists are notes about "op: crop" in "prepost_*.yaml".  
 \- "shape_in" and "shape_out" must be the same value.  
 \- After "op: crop", be sure to define at least one preprocessing operation such as "op: memcopy".  
 \- Only one "op: crop" is available in the preprocessing options.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.13 ioctl(DRPAI_PREPOST_INADDR)
-#### [Overview]  
+#### 4.2.13 ioctl(DRPAI_PREPOST_INADDR)
+**[Overview]**
+
 Change the input image address of DRP-AI.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_PREPOST_INADDR)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_PREPOST_INADDR, drpai_inout_t * inout_param);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---|
 |fd|File descriptor |
 |DRPAI_PREPOST_INADDR|Fixed control|
 |inout_param|Input address of DRP-AI.<br>Refer to [4.3.6](#436-drpai_inout_t) about drpai_inout_t structure. | 
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|   
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)  |Invalid argument.|
@@ -748,7 +854,8 @@ int ioctl(int fd, DRPAI_PREPOST_INADDR, drpai_inout_t * inout_param);
 |ERESTART(85)|Failed to get a read/write permission.<br>Try this system call again. <br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread).| 
 |ENOMEM(12)  |When executing address conversion using the ioctl(DRPAI_SET_ADRCONV), the conversion source address of the physical address specified by the arguments is not set by the ioctl(DRPAI_SET_ADRCONV).|
 
-#### [Feature]  
+**[Feature]**
+
 This function changes the input image address to be input to the DRP-AI.  
 Execute this function every time before starting inference using ioctl(DRPAI_START).  
 When there is multiple input of DRP-AI, change input/output address using this function one by one.  
@@ -758,35 +865,42 @@ The input image address can be specified anywhere it is a continuous physical ar
 However, when executing address conversion using ioctl(DRPAI_SET_ADRCONV), the input image address can only be placed in the area set by ioctl(DRPAI_SET_ADRCONV).  
 When executing address conversion using ioctl(DRPAI_SET_ADRCONV), be sure to call ioctl(DRPAI_SET_ADRCONV) before calling this function.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.14 ioctl(DRPAI_GET_DRPAI_AREA)
-#### [Overview]  
+#### 4.2.14 ioctl(DRPAI_GET_DRPAI_AREA)
+**[Overview]**
+
 Get the address and size of DRP-AI memory area.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_GET_DRPAI_AREA)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_GET_DRPAI_AREA, drpai_data_t* drpai_data);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---|
 |fd|File descriptor|
 |DRPAI_GET_DRPAI_AREA|Fixed control |
 |drpai_data|The address and size of DRP-AI memory area is returned.<br>Refer to [4.3.1](#431-drpai_data_t) about drpai_data_t structure. |
  
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|   
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.<br>drpai_data is NULL.|
@@ -794,38 +908,46 @@ int ioctl(int fd, DRPAI_GET_DRPAI_AREA, drpai_data_t* drpai_data);
 |ERESTART(85)  |Failed to get a read/write permission.<br>Try this system call again. <br>There is sample code in [4.5.2 Multi process/thread](#452-multi-processthread).| 
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly. <br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|  
 
-#### [Feature]  
+**[Feature]**
+
 Gets the address and size of DRP-AI memory area.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.15 ioctl(DRPAI_SET_DRP_MAX_FREQ)
-#### [Overview]  
+#### 4.2.15 ioctl(DRPAI_SET_DRP_MAX_FREQ)
+**[Overview]**
+
 Set DRP maximum operating frequency.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_SET_DRP_MAX_FREQ)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_SET_DRP_MAX_FREQ, uint32_t *mindiv);
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor|
 |DRPAI_SET_DRP_MAX_FREQ|Fixed control|
 |mindiv|2 to 127 <br>2 : 420MHz (Default) <br>3 : 315MHz  <br>...  <br>127 : 9.84MHz  <br>Calculation Formula : 1260MHz /(mindiv+1) |
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|  
 
-#### [Error number]
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.(Other than 2 to 127)|
@@ -833,39 +955,47 @@ int ioctl(int fd, DRPAI_SET_DRP_MAX_FREQ, uint32_t *mindiv);
 |EBUSY(16)     |AI inference is still ongoing.  |  
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly. <br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|
 
-#### [Feature]  
+**[Feature]**
+
 Set DRP maximum operating frequency.  
 Leave this driver open to keep the frequency setting.  
 
-#### [Remark]  
+**[Remark]**
+
 None.  
 <br>
 
-### 4.2.16 ioctl(DRPAI_SET_DRPAI_FREQ)
-#### [Overview]  
+#### 4.2.16 ioctl(DRPAI_SET_DRPAI_FREQ)
+**[Overview]**
+
 Set DRP-AI operating frequency.  
 
-#### [Function Name]  
+**[Function Name]**
+
 ioctl(DRPAI_SET_DRPAI_FREQ)  
 
-#### [Calling format]  
+**[Calling format]**
+
 #include <linux/drpai.h>  
 int ioctl(int fd, DRPAI_SET_DRPAI_FREQ, uint32_t *divfix);  
 
-#### [Arguments]  
+**[Arguments]**
+
 | |Explanation|
 |:---|:---| 
 |fd|File descriptor|
 |DRPAI_SET_DRPAI_FREQ|Fixed control|
 |divfix|1 to 127  <br>1, 2 : 1GHz (Default) <br>3 : 630MHz    <br>...  <br>127 : 10MHz  <br>Calculation Formula(When divfix=3 or more.) : 1260MHz /(divfix-1)|
 
-#### [Returns]  
+**[Returns]**
+
 | |Explanation|
 |:---|:---| 
 |0  |Success|  
 |-1 |Error|    
 
-#### [Error number]  
+**[Error number]**
+
 | |Explanation|
 |:---|:---| 
 |EINVAL(22)    |Invalid argument.(Other than 1 to 127)|
@@ -873,19 +1003,21 @@ int ioctl(int fd, DRPAI_SET_DRPAI_FREQ, uint32_t *divfix);
 |EBUSY(16)     |AI inference is still ongoing.  |  
 |ETIMEDOUT(110)|Exclusive control of DRP-AI for multi process/threads failed.<br>To solve this error, check your process/thread that use DRP-AI works properly. <br>Or in most cases, DRP-AI H/W may not be working properly, so try to restart a system.|
 
-#### [Feature]  
+**[Feature]**
+
 Set DRP-AI operating frequency.  
 Leave this driver open to keep the frequency setting.  
 
-#### [Remark]  
+**[Remark]**
+
 None.
 <br>
 
 
-## 4.3 Structure
+### 4.3 Structure
 <br>
 
-### 4.3.1 drpai_data_t
+#### 4.3.1 drpai_data_t
 |Type|Member name|Overview|
 |:---|:---|:---|
 |uint64_t|address|Physical address*|
@@ -894,7 +1026,7 @@ None.
 *When using this structure for ioctl(DRPAI_ASSIGN), "address" must be 64-byte aligned and target object located within the DRP-AI memory area.
 <br>
 
-### 4.3.2 drpai_adrconv_t
+#### 4.3.2 drpai_adrconv_t
 |Type|Member name|Overview|
 |:---|:---|:---|
 |uint32_t   |org_address    |Address of before conversion.<br>- Valid only when mode != DRPAI_ADRCONV_MODE_DISABLE(0xFF)|
@@ -902,20 +1034,20 @@ None.
 |uint32_t   |size           |Conversion Size.<br>- Valid only when mode !=DRPAI_ADRCONV_MODE_DISABLE(0xFF)|
 |uint8_t    |mode           |DRPAI_ADRCONV_MODE_REPLACE(0) : Enable address conversion, clear all conversion table that is set in previous and add new conversion table.<br>DRPAI_ADRCONV_MODE_ADD(1) : Enable address conversion and add new conversion table. (Old table is not cleared.)<br>DRPAI_ADRCONV_MODE_DISABLE(0xFF) : Clear all conversion table and disable address conversion.|
 
-### 4.3.3 drpai_status_t
+#### 4.3.3 drpai_status_t
 |Type|Member name|Overview|
 |:---|:---|:---|
 |uint32_t|status                          |DRP-AI status<br>Refer to [Table 4-4](#table-4-4-drp-ai-status) for the stored values.
-|uint32_t|err                             |Latest DRP-AI processing error information.<br>Refer to [Table 4-5](#table-4-5-drp-ai-error-information) for the stored values.<br>It is valid from the time when the completion notification is sent by the select function or the status member variable is IDLE until the next ioctl (DRPAI_START) or ioctl (DRPAI_RESET) is executed.|
-|uint32_t|reserved[DRPAI_RESERVED_NUM(10)]|Reserved area|
+|int32_t |err                             |Latest DRP-AI processing error information.<br>Refer to [Table 4-5](#table-4-5-drp-ai-error-information) for the stored values.<br>It is valid from the time when the completion notification is sent by the select function or the status member variable is IDLE until the next ioctl (DRPAI_START) or ioctl (DRPAI_RESET) is executed.|
+|uint32_t|reserved[DRPAI_RESERVED_NUM(32)]|Reserved area|
 
-### 4.3.4 drpai_assign_param_t
+#### 4.3.4 drpai_assign_param_t
 |Type|Member name|Overview|
 |:---|:---|:---|
 |uint32_t    |info_size|Size of drp_param_info.txt.|
 |drpai_data_t|obj|Address and size of drp_param.bin<br>Refer to [4.3.1](#431-drpai_data_t) for the stored values.|
 
-### 4.3.5 drpai_crop_t
+#### 4.3.5 drpai_crop_t
 Be sure to set the value within the range from the lower limit value to the upper limit value.
 |Type|Member name|Overview|
 |:---|:---|:---|
@@ -925,21 +1057,21 @@ Be sure to set the value within the range from the lower limit value to the uppe
 |uint16_t       |pos_y      |y origin of cropped image on original image (pixel)<br>MAX : Height of the input image - 1<br>MIN : 0|
 |drpai_data_t   |obj        |Address and size of drp_param.bin<br>Refer to [4.3.1](#431-drpai_data_t) for the stored values.|
 
-### 4.3.6 drpai_inout_t
+#### 4.3.6 drpai_inout_t
 |Type|Member name|Overview|
 |:---|:---|:---|
 |char           |name[DRPAI_MAX_NODE_NAME]  |"name" attribute of DRP-AI input in prepost_*.yaml<br>example :<br>input_to_pre:<br>-<br>name: "camera_data"*1<br>format: "YUY2"<br>order: "HWC"<br>shape: [480, 640, 2]<br>type: "uint8"|
 |drpai_data_t   |data                       |DRP-AI input address and size.<br>This area must be contiguous memory in physical memory.|
 |drpai_data_t   |obj                        |Address and size of drp_param.bin<br>Refer to [4.3.1](#431-drpai_data_t) for the stored values.|
 
-## 4.4 Global Variables and Constants
+### 4.4 Global Variables and Constants
 
-### 4.4.1 Global Variables
+#### 4.4.1 Global Variables
 There are no global variables for this module.
 <br>
 
-### 4.4.2 Global Constants
-Table 4-3 to Table 4-5 shows the global constants used by DRP-AI driver.
+#### 4.4.2 Global Constants
+Table 4-3 to Table 4-5 shows the global constants used by DRP-AI Driver.
 #### Table 4-3 Array element of argument proc of ioctl(DRPAI_START) function
 |Global Constant Name|Value|Remark|
 |:---|:---|:---|
@@ -957,7 +1089,7 @@ Table 4-3 to Table 4-5 shows the global constants used by DRP-AI driver.
 #### Table 4-4 DRP-AI status
 |Global Constant Name|Value|Remark|
 |:---|:---|:---|
-|DRPAI_STATUS_INIT  |0|DRP-AI driver initialization completed|
+|DRPAI_STATUS_INIT  |0|DRP-AI Driver initialization completed|
 |DRPAI_STATUS_IDLE  |1|AI inference can be started|
 |DRPAI_STATUS_RUN   |2|AI inference processing in progress|
 
@@ -968,6 +1100,7 @@ Table 4-3 to Table 4-5 shows the global constants used by DRP-AI driver.
 |DRPAI_ERRINFO_DRP_ERR  |-1 |An error occurred in DRP<br>This error occurs when the following files are invalid.*<br>drp_desc.bin, drp_cfg.mem, drp_param.bin|
 |DRPAI_ERRINFO_AIMAC_ERR|-2 |An error occurred in AI-MAC<br>This error occurs when the following files are invalid.*<br>aimac_desc.bin|
 |DRPAI_ERRINFO_RESET    |-3 |DRP-AI has been reset.|
+|DRPAI_ERRINFO_SUSPEND  |-4 |DRP-AI was forcibly stopped by suspend during AI inference.<br>Refer to [4.5.3 Suspend/Resume](#453-suspendresume).|
 
 \* If an error occurs, check the following three points.<br>
 1. Check if the Address map definition (addrmap_in_*.yaml) set in the DRP-AI Translator i8 and the physical address of the file placed in the memory are the same.
@@ -975,10 +1108,10 @@ Table 4-3 to Table 4-5 shows the global constants used by DRP-AI driver.
 3. Make sure that the file placed in the memory matches the file generated by the DRP-AI Translator i8.
 <br>
 
-## 4.5 Operation
+### 4.5 Operation
 
-### 4.5.1 Single process/thread
-Below is a flowchart of a DRP-AI driver basic usage example.
+#### 4.5.1 Single process/thread
+Below is a flowchart of a DRP-AI Driver basic usage example.
 
 <img src=./img/Figure_4-1.png width=800><br>
 Figure 4-1 DRP-AI control
@@ -997,10 +1130,11 @@ Figure 4-4 Deploy drp_param_info.txt into "/dev/drpai0"
 <br>
 <br>
 
-### 4.5.2 Multi process/thread
-Figure 4-5 is a flowchart of a DRP-AI driver at multi process / threads (2 process / threads) example.<br>
-The DRP-AI driver can be called from multiple processes and threads. However, one open corresponds to one AI model. Also, AI inference cannot be run at the same time.<br>
+#### 4.5.2 Multi process/thread
+Figure 4-5 is a flowchart of a DRP-AI Driver at multi process / threads (2 process / threads) example.<br>
+The DRP-AI Driver can be called from multiple processes and threads. However, one open corresponds to one AI model. Also, AI inference cannot be run at the same time.<br>
 <img src=./img/Figure_4-5.png width=800><br>
+Figure 4-5 DRP-AI control flowchart at multi threads<br>
 <br>
 This is a sample code when ERESTART occurs.
 ```
@@ -1019,8 +1153,8 @@ if((-1 == ret) && (ERESTART == errno))
 ```
 <br>
 
-### 4.5.3 Suspend/Resume
-The RZ/V2H DRP-AI driver supports Suspend/Resume operations.<br>
+#### 4.5.3 Suspend/Resume
+The RZ/V2H DRP-AI Driver supports Suspend/Resume operations.<br>
 The following suspend mode is supported.<br>
 
 |Suspend mode|Setting of /sys/power/mem_sleep|
@@ -1038,18 +1172,22 @@ See Figure 4-1 flowchart.<br>
 ## 5. Kernel Settings
 
 ### 5.1 Target Files
-<img src=./img/Table_5-1.png width=800><br>
+#### Table 5-1 Target files
+|Directory|File name|Overview|
+|:---|:---|:---|
+|drivers/drpai/|drpai-if.c|DRP-AI external interface source file|
+||drpai-core.c|DRP-AI H/W control source file|
+||drpai-core.h|DRP-AI H/W control header file|
+||drpai-reg.h|DRP-AI register definition header file|
+||Makefile-RZV2H|Makefile for RZ/V2H|
+|include/linux/|drpai.h|DRP-AI Driver header file for kernel|
+|include/uapi/linux/|drpai.h|DRP-AI Driver header file for user applications|
 <br>
 
-### 5.2 Kernel configuration
-To enable this module, set as shown in Figure 5-1 in the kernel configuration.<br>
-<img src=./img/Figure_5-1.png width=800><br>
-<br>
-
-### 5.3 Device Tree  
+### 5.2 Device Tree  
 Device tree settings are shown as follows.
 
-#### 5.3.1 DRP-AI part of r9a09g057.dtsi
+#### 5.2.1 DRP-AI part of r9a09g057.dtsi
 ```
         drpai0: drpai@16800000 {
             compatible = "renesas,rzv2h-drpai";
@@ -1064,7 +1202,7 @@ Device tree settings are shown as follows.
         };
 ```
 
-#### 5.3.2 DRP-AI part of rzv2h-evk-common.dts
+#### 5.2.2 DRP-AI part of rzv2h-evk-common.dts
 ```
         &drpai0 {
             memory-region = <&drp_reserved>;
